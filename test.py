@@ -18,5 +18,14 @@ def test_wpm():
     for _ in range(49): s.type_char("a")
     assert 9.5 < s.wpm() < 10.5
 
+def test_timed_duration():
+    s = TypingSession("hello world", duration=15)
+    s.type_char("h")
+    s.start -= 15
+    assert s.finished and s.elapsed() == 15.0 and s.remaining() == 0.0
+
 if __name__ == "__main__":
-    test_perfect(); test_errors_and_backspace(); test_wpm; print("all tests passed")
+    test_perfect()
+    test_errors_and_backspace()
+    test_wpm()
+    print("all tests passed")

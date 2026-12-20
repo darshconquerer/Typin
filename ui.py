@@ -1,8 +1,17 @@
 import curses
 import re
 import scores
+import words
 
 DIFFICULTIES = ["easy", "medium", "hard"]
+DURATIONS = [
+    ("15s", 15),
+    ("30s", 30),
+    ("1 min", 60),
+    ("5 min", 300),
+    ("10 min", 600),
+    ("15 min", 900),
+]
 GREEN, RED, WHITE, YELLOW = 1, 2, 3, 4
 
 def colors():
@@ -21,26 +30,33 @@ def center(stdscr, y, text, attr=0):
 
 def menu(stdscr):
     selected = 0
+    time_idx = 1
     stdscr.timeout(-1)
     while True:
+        time_label, _ = DURATIONS[time_idx]
         stdscr.erase()
         center(stdscr, 2, "TERMINAL TYPING TEST", curses.A_BOLD | curses.color_pair(YELLOW))
-        center(stdscr, 4, "Choose difficulty (Up/Down + Enter, or 1-3)")
+        center(stdscr, 4, "Up/Down: difficulty  Left/Right: time    Enter:start")
+        center(stdscr, 6, f"< Time: {time_label} >", curses.A_BOLD | curses.color_pair(GREEN))
         for i, d in enumerate(DIFFICULTIES):
-            b = scores.best(d)
+            b = scores.best(f"{d}_{time_label}")
             label = f"{d.capitalize():<8} best: {b if b else '__'} WPM"
             attr = curses.A_REVERSE if i == selected else 0
-            center(stdscr, 6 + i * 2, f"  {label}  ", attr)
-        center(stdscr, 13, "q: quit", curses.A_DIM)
+            center(stdscr, 8 + i * 2, f"  {label}  ", attr)
+        center(stdscr, 15, "q: quit", curses.A_DIM)
         key = stdscr.getch()
         if key in (curses.KEY_UP, ord("k")):
-            selected = (selected - 1) % 3
+            selected = (selected - 1) % len(DIFFICULTIES)
         elif key in (curses.KEY_DOWN, ord("j")):
-            selected = (selected + 1) % 3
+            selected = (selected + 1) % len(DIFFICULTIES)
+        elif key in (curses.KEY_LEFT, ord("h")):
+            time_idx = (time_idx - 1) % len(DURATIONS)  
+        elif key in (curses.KEY_RIGHT, ord("l"), 9):
+            time_idx = (time_idx + 1) % len(DURATIONS)
         elif key in(ord("1"), ord("2"), ord("3")):
-            return DIFFICULTIES[key - ord("1")]
+            return DIFFICULTIES[key - ord("1")], DURATIONS[time_idx]
         elif key in(curses.KEY_ENTER, 10, 13):
-            return DIFFICULTIES[selected]
+            return DIFFICULTIES[selected], DURATIONS[time_idx]
         elif key in (ord("q"), 27):
             return None
 
@@ -54,22 +70,34 @@ def layout(target, width):
             col += 1
     return positions
 
-def run_test(stdscr, session):
+def run_test(stdscr, session, difficulty):
     stdscr.timeout(100)
     while not session.finished:
+        if session.duration is not None and len(session.target) - len(session.typed) < 120:
+           session.target += " " + words.generate(difficulty, 25) 
         h, w = stdscr.getmaxyx()
         width = max(10, min(w - 8, 70))
         left = (w - width) // 2
         pos = layout(session.target, width)
 
+        rem = session.remaining()
+        timer_text = f"Left {rem:5.1f}s" if rem is not None else f"Time {session.elapsed():5.1f}s"
+
         stdscr.erase()
         center(stdscr, 1, "Type the text below. ESC = quit", curses.A_DIM)
-        center(stdscr, 3, f"Time {session.elapsed():5.1f}s  WPM {session.wpm():5.1f}"
-               f"   Accuracy {session.accuracy():5.1f}%", curses.color_pair(YELLOW))
+        center(stdscr, 3, f"{timer_text}  WPM {session.wpm():5.1f} Accuracy {session.accuracy():5.1f}%", 
+               curses.color_pair(YELLOW),
+            )
 
         n = len(session.typed)
+        cur_row = pos [min(n, len(pos) - 1)][0] if pos else 0
+        max_rows = max(1, h - 8)
+        top_row = max(0, cur_row - 2)
+
         for i, ch in enumerate(session.target):
             r, c = pos[i]
+            if r < top_row or r >= top_row + max_rows:
+                continue
             if i < n:
                 attr = curses.color_pair(GREEN if session.typed[i] == ch else RED)
             else: 
@@ -77,7 +105,7 @@ def run_test(stdscr, session):
             if i == n:
                 attr |= curses.A_UNDERLINE | curses.A_DIM
             try:
-                stdscr.addstr(6 + r, left + c, ch, attr)
+                stdscr.addstr(6 + (r - top_row), left + c, ch, attr)
             except curses.error:
                 pass
         stdscr.refresh()
