@@ -2,7 +2,7 @@ import curses
 import re
 import scores
 
-DIFFICULTIES = ["easy, medium", "hard"]
+DIFFICULTIES = ["easy", "medium", "hard"]
 GREEN, RED, WHITE, YELLOW = 1, 2, 3, 4
 
 def colors():
@@ -58,7 +58,7 @@ def run_test(stdscr, session):
     stdscr.timeout(100)
     while not session.finished:
         h, w = stdscr.getmaxyx()
-        width = min(w - 8, 70)
+        width = max(10, min(w - 8, 70))
         left = (w - width) // 2
         pos = layout(session.target, width)
 
@@ -113,5 +113,6 @@ def results(stdscr, stats, difficulty, is_best):
             return "retry"
         if key == ord("m"):
             return "menu"
-        if key in (ord("q", 27)):
+        if key in (ord("q"), 27):
             return "quit"
+

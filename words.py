@@ -1,3 +1,25 @@
-EASY = """ a about no sick luck true never care area ever cause never fact face nut fun laugh dude rust line open been an new way call does not have been any more words to add to this list it seems like and cover wide range of common words any or need with else feel free ask""".split()
-MEDIUM = """above across after again against along among around because before behind below between both during either enough except inside instead into near outside through toward under until within without across along among around because before behind below between during either enough except inside instead outside since through toward under until within without""".split()
-HARD = """abandon abilities borderline business calendar catergory engraved measurement together incredible knowledge necessary opportunity particular responsibility significant technology understanding valuable worthwhile cryptic cryptography impression operatic understanding collectic favourite technolgical countertop redemption loneliness schizophrenia medication fingerprint delicate""".split() 
+import random
+
+WORDS = {"easy": list(dict.fromkeys(
+        "a about area ask been call care cause cover does dude else ever face "
+        "fact feel free fun have like line luck more need never new no not nut "
+        "open range rust sick seems this time to true way wide with words".split()
+    )),
+    "medium": list(dict.fromkeys(
+        "above across after again against along among around because before "
+        "behind below between both during either enough except inside instead "
+        "into near outside since through toward under until within without".split()
+    )),
+    "hard": list(dict.fromkeys(
+        "abandon abilities borderline business calendar category engraved "
+        "measurement together incredible knowledge necessary opportunity "
+        "particular responsibility significant technology understanding "
+        "valuable worthwhile cryptic cryptography impression operatic "
+        "collective favourite technological countertop redemption loneliness "
+        "schizophrenia medication fingerprint delicate".split()
+    )),
+}
+def generate(difficulty: str, count: int) -> str:
+    """Return `count` random words joined by spaces."""
+    pool = WORDS[difficulty.lower()]
+    return " ".join(random.choice(pool) for _ in range(count))
