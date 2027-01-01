@@ -53,7 +53,7 @@ def menu(stdscr):
             label += " +numbers"
 
         stdscr.erase()
-        center(stdscr, 2, "TERMINAL TYPING TEST", curses.A_BOLD | curses.color_pair(YELLOW))
+        center(stdscr, 2, "TYPING TEST", curses.A_BOLD | curses.color_pair(YELLOW))
         center(stdscr, 4, f"< {setting} >    w: Switch Mode", curses.A_BOLD | curses.color_pair(GREEN))
         center(stdscr, 6, f"p: punctuation {'ON' if punctuation else 'off'}    "
                           f"n: numbers {'ON' if numbers else 'off'}")        

@@ -1,0 +1,106 @@
+name: Build Typin
+
+# Run manually to test the builds. Push a version tag to also create a draft.
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v[0-9]*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.asset }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            asset: Typin.exe
+          - os: ubuntu-22.04
+            asset: Typin-linux-x64.tar.gz
+          - os: ubuntu-22.04-arm
+            asset: Typin-linux-arm64.tar.gz
+          - os: macos-15
+            asset: Typin-macos-arm64.tar.gz
+          - os: macos-15-intel
+            asset: Typin-macos-x64.tar.gz
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          architecture: ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
+
+      - name: Install build and test tools
+        run: python -m pip install pyinstaller==6.22.3 pytest==9.2.0
+
+      - name: Install curses for Windows
+        if: runner.os == 'Windows'
+        run: python -m pip install windows-curses==2.4.2
+
+      - name: Check imports and run all four tests
+        run: |
+          python -c "import curses, main"
+          python -m pytest -q test.py
+
+      - name: Build the terminal executable
+        run: python -m PyInstaller --clean --onefile --console --name Typin main.py
+
+      # A tar archive preserves the permission to run Typin after extraction.
+      - name: Package Linux and macOS executables
+        if: runner.os != 'Windows'
+        run: tar -czf "dist/${{ matrix.asset }}" -C dist Typin
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.os }}
+          path: dist/${{ matrix.asset }}
+          if-no-files-found: error
+
+  draft:
+    name: Prepare draft release
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: downloads
+          merge-multiple: true
+
+      - name: Attach all builds to a draft for review
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          Typin is an offline typing test for your terminal. These downloads include Python.
+
+          - **Windows x64** — Download and run `Typin.exe`.
+          - **Apple Silicon Mac** — Download `Typin-macos-arm64.tar.gz`.
+          - **Intel Mac** — Download `Typin-macos-x64.tar.gz`.
+          - **Linux** — Choose `Typin-linux-x64.tar.gz` for Intel or AMD, or `Typin-linux-arm64.tar.gz` for 64-bit ARM.
+
+          On macOS or Linux, extract the archive, open a terminal in the extracted folder and run `./Typin`. The Linux builds target glibc-based distributions such as Ubuntu 22.04 or newer.
+
+          Press Enter to try a 30-second test. The clock starts on your first keystroke.
+
+          The macOS builds are not notarized and the Windows build is unsigned. If a download is blocked, extract the source ZIP and use Python 3.10 or later. On macOS or Linux, run `python3 main.py`. On Windows, run `py -m pip install windows-curses` and then `py main.py`.
+          NOTES
+
+          options=(--draft --verify-tag --title "Typin $GITHUB_REF_NAME" --notes-file notes.md)
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            options+=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" "${options[@]}" downloads/*
