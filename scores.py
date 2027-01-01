@@ -1,16 +1,32 @@
 import json
 import os
+import sys
 from datetime import date
 
 PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "scores.json")
+
+if getattr(sys, "frozen", False):
+    PATH = os.path.expanduser("~/.typin-scores.json")
 
 def load() -> dict:
     try:
         with open(PATH, encoding="utf-8") as f:
             data = json.load(f)
-            return data if isinstance(data, dict) else {}
-    except (FileNotFoundError, json.JSONDecodeError):
+        if not isinstance(data, dict):
+            return None
+        for entries in data.values():
+            if not isinstance(entries, list):
+                return None
+            for e in entries:
+                if not isinstance(e, dict) or not isinstance(e.get("wpm"), (int, float)):
+                    return None
+                if not isinstance(e.get("accuracy"), (int, float)) or not isinstance(e.get("date"), str):
+                    return None
+        return data
+    except FileNotFoundError:
         return {}
+    except (OSError, ValueError):
+        return None
 
 def best(difficulty: str):
     entries = load().get(difficulty, [])

@@ -85,8 +85,18 @@ WORDS = {
         "yardmaster yearbooks yellowhammer yellowthroat yesteryear yieldingly yodelers yoghurts yokefellow youngberry youngish youthfulness "
         "zealously zenithal zephyrous zeroing zigzaggedly zincography zirconiums zitherists zoogeography zoological zoophyte zygomorphic".split()
     )),
-}
-def generate(difficulty: str, count: int) -> str:
+}     
+def generate(difficulty: str, count: int, punctuation = False, numbers = False) -> str:
     """Return `count` random words joined by spaces."""
     pool = WORDS[difficulty.lower()]
-    return " ".join(random.choice(pool) for _ in range(count))
+    items =  [random.choice(pool) for _ in range(count)]
+
+    if numbers:
+        for start in range(0, count, 5):
+            index = random.randrange(start, min(start + 5, count))
+            items[index] = str(random.randint(1, 999))
+    if punctuation and items:
+        for index in range(3, count - 1, 4):
+            items[index] += random.choice(",.!?")
+        items[-1] += random.choice(",.!?")
+    return " ".join(items)

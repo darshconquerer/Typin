@@ -56,5 +56,7 @@ class TypingSession:
     def stats(self) -> dict:
         return {"wpm": round(self.wpm(), 1),
                 "accuracy": round(self.accuracy(), 1),
-                "time": round(self.elapsed(), 1)}
+                "time": round(self.elapsed(), 1),
+                "correct_chars": self.correct_chars(),
+                "mistakes": self.errors}
         
